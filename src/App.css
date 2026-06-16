@@ -2,12 +2,68 @@
 @tailwind components;
 @tailwind utilities;
 
-.milkdown { @apply min-h-full; }
-.milkdown .editor {
-  @apply p-8 max-w-3xl mx-auto min-h-[calc(100vh-3rem)];
-  outline: none;
+/* Milkdown 编辑区 */
+.milkdown {
+  @apply min-h-full;
 }
 
+.milkdown .editor {
+  @apply p-8 max-w-3xl mx-auto min-h-full;
+  outline: none;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+/* Milkdown 标题样式 */
+.milkdown h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; }
+.milkdown h2 { font-size: 1.5em; font-weight: 600; margin: 0.75em 0; }
+.milkdown h3 { font-size: 1.25em; font-weight: 600; margin: 0.83em 0; }
+
+/* Milkdown 代码块 */
+.milkdown pre {
+  @apply bg-gray-100 dark:bg-gray-800 rounded-lg p-4 overflow-x-auto;
+  font-size: 14px;
+}
+
+.milkdown code {
+  @apply bg-gray-100 dark:bg-gray-800 px-1 rounded text-sm;
+  font-family: "Cascadia Code", "Fira Code", monospace;
+}
+
+.milkdown pre code {
+  @apply bg-transparent p-0;
+}
+
+/* 表格 */
+.milkdown table {
+  @apply w-full border-collapse my-4;
+}
+.milkdown th, .milkdown td {
+  @apply border border-gray-300 dark:border-gray-600 px-3 py-2 text-left;
+}
+.milkdown th {
+  @apply bg-gray-50 dark:bg-gray-800 font-semibold;
+}
+
+/* 任务列表 */
+.milkdown input[type="checkbox"] {
+  @apply mr-2;
+}
+
+/* 引用块 */
+.milkdown blockquote {
+  @apply border-l-4 border-blue-400 pl-4 my-4 text-gray-600 dark:text-gray-400;
+}
+
+/* 数学公式 */
+.milkdown .katex { font-size: 1.1em; }
+.milkdown .katex-display { margin: 1em 0; overflow-x: auto; }
+
+/* 可拖拽区域 */
+.drag-region { -webkit-app-region: drag; }
+.no-drag { -webkit-app-region: no-drag; }
+
+/* 滚动条 */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { @apply bg-transparent; }
 ::-webkit-scrollbar-thumb { @apply bg-gray-300 dark:bg-gray-600 rounded; }
