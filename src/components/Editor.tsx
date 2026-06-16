@@ -15,10 +15,34 @@ const MILKDOM_EDITOR_ID = "milkdown-editor";
 
 export default function MarkdownEditor() {
   const editorRef = useRef<Editor | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const content = useEditorStore((s) => s.content);
   const sourceMode = useEditorStore((s) => s.sourceMode);
   const setContent = useEditorStore((s) => s.setContent);
+  const markClean = useEditorStore((s) => s.markClean);
+  const toggleSourceMode = useEditorStore((s) => s.toggleSourceMode);
+  const toggleSidebar = useEditorStore((s) => s.toggleSidebar);
   const theme = useEditorStore((s) => s.theme);
+
+  // 自动保存：3 秒无操作后保存
+  const autoSave = useCallback(() => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(async () => {
+      const state = useEditorStore.getState();
+      if (state.isDirty && state.filePath) {
+        try {
+          const { invoke } = await import("@tauri-apps/api/core");
+          await invoke("write_file", {
+            path: state.filePath,
+            content: state.content,
+          });
+          state.markClean();
+        } catch (e) {
+          console.error("自动保存失败:", e);
+        }
+      }
+    }, 3000);
+  }, []);
 
   // 初始化 Milkdown
   useEffect(() => {
@@ -28,11 +52,10 @@ export default function MarkdownEditor() {
       .config((ctx) => {
         ctx.set(rootCtx, `#${MILKDOM_EDITOR_ID}`);
         ctx.set(defaultValueCtx, content);
-
-        // 监听内容变化
         const listenerManager = ctx.get(listenerCtx);
         listenerManager.markdownUpdated((_, markdown) => {
           setContent(markdown);
+          autoSave();
         });
       })
       .use(commonmark)
@@ -71,12 +94,50 @@ export default function MarkdownEditor() {
     }
   }, [theme]);
 
-  // 源码模式切换
+  // 键盘快捷键
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      const mod = e.ctrlKey || e.metaKey;
+
+      if (mod && e.key === "s" && !e.shiftKey) {
+        e.preventDefault();
+        const state = useEditorStore.getState();
+        if (state.filePath) {
+          import("@tauri-apps/api/core").then(({ invoke }) => {
+            invoke("write_file", { path: state.filePath, content: state.content })
+              .then(() => state.markClean());
+          });
+        }
+      }
+
+      if (mod && e.key === "/") {
+        e.preventDefault();
+        toggleSourceMode();
+      }
+
+      if (mod && e.shiftKey && e.key === "F") {
+        e.preventDefault();
+        toggleSidebar();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [toggleSourceMode, toggleSidebar]);
+
+  // 清理定时器
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
   const handleSourceChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       setContent(e.target.value);
+      autoSave();
     },
-    [setContent]
+    [setContent, autoSave]
   );
 
   return (
