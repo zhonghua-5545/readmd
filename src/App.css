@@ -67,3 +67,9 @@
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { @apply bg-transparent; }
 ::-webkit-scrollbar-thumb { @apply bg-gray-300 dark:bg-gray-600 rounded; }
+
+@media print {
+  .drag-region, .no-drag, button, .fixed { display: none !important; }
+  body, .milkdown { @apply bg-white text-black; }
+  .milkdown .editor { max-width: 100%; padding: 0; }
+}

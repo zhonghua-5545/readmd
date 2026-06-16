@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import TitleBar from "./components/TitleBar";
 import Sidebar from "./components/Sidebar";
 import MarkdownEditor from "./components/Editor";
+import Toolbar from "./components/Toolbar";
 import { useEditorStore } from "./stores/editorStore";
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
         <Sidebar />
         <MarkdownEditor />
       </div>
+      <Toolbar />
     </div>
   );
 }
