@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from "react";
 import { Editor, rootCtx, defaultValueCtx } from "@milkdown/kit/core";
+import { replaceAll } from "@milkdown/kit/utils";
 import { commonmark } from "@milkdown/kit/preset/commonmark";
 import { gfm } from "@milkdown/kit/preset/gfm";
 import { history } from "@milkdown/kit/plugin/history";
@@ -8,14 +9,17 @@ import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
 import { prism } from "@milkdown/plugin-prism";
 import { math } from "@milkdown/plugin-math";
 import { useEditorStore } from "../stores/editorStore";
+import { saveFile } from "../utils/fileIO";
 
 import "katex/dist/katex.min.css";
+import "prismjs/themes/prism.css";
 
 const MILKDOM_EDITOR_ID = "milkdown-editor";
 
 export default function MarkdownEditor() {
   const editorRef = useRef<Editor | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const filePath = useEditorStore((s) => s.filePath);
   const content = useEditorStore((s) => s.content);
   const sourceMode = useEditorStore((s) => s.sourceMode);
   const setContent = useEditorStore((s) => s.setContent);
@@ -31,12 +35,7 @@ export default function MarkdownEditor() {
       const state = useEditorStore.getState();
       if (state.isDirty && state.filePath) {
         try {
-          const { invoke } = await import("@tauri-apps/api/core");
-          await invoke("write_file", {
-            path: state.filePath,
-            content: state.content,
-          });
-          state.markClean();
+          await saveFile();
         } catch (e) {
           console.error("自动保存失败:", e);
         }
@@ -76,21 +75,31 @@ export default function MarkdownEditor() {
     };
   }, []);
 
-  // 同步主题到 Prism CSS
+  // 切换文件时更新编辑器内容
   useEffect(() => {
-    const existingLink = document.getElementById("prism-theme") as HTMLLinkElement;
-    if (!existingLink) {
-      const link = document.createElement("link");
-      link.id = "prism-theme";
-      link.rel = "stylesheet";
-      link.href = theme === "dark"
-        ? "https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.css"
-        : "https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.css";
-      document.head.appendChild(link);
+    if (editorRef.current && filePath) {
+      const latest = useEditorStore.getState().content;
+      editorRef.current.action(replaceAll(latest));
+    }
+  }, [filePath]);
+
+  // 同步主题：light → prism.css（静态导入），dark → prism-tomorrow.css（CDN）
+  useEffect(() => {
+    const darkId = "prism-theme-dark";
+    if (theme === "dark") {
+      let darkEl = document.getElementById(darkId) as HTMLLinkElement | null;
+      if (!darkEl) {
+        darkEl = document.createElement("link");
+        darkEl.id = darkId;
+        darkEl.rel = "stylesheet";
+        darkEl.href = "https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.css";
+        document.head.appendChild(darkEl);
+      } else {
+        darkEl.disabled = false;
+      }
     } else {
-      existingLink.href = theme === "dark"
-        ? "https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.css"
-        : "https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.css";
+      const darkEl = document.getElementById(darkId) as HTMLLinkElement | null;
+      if (darkEl) darkEl.disabled = true;
     }
   }, [theme]);
 
@@ -103,10 +112,7 @@ export default function MarkdownEditor() {
         e.preventDefault();
         const state = useEditorStore.getState();
         if (state.filePath) {
-          import("@tauri-apps/api/core").then(({ invoke }) => {
-            invoke("write_file", { path: state.filePath, content: state.content })
-              .then(() => state.markClean());
-          });
+          saveFile().catch((err) => console.error("保存失败:", err));
         }
       }
 

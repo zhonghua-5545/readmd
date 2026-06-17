@@ -1,14 +1,13 @@
+import { open } from "@tauri-apps/plugin-dialog";
 import { useEditorStore } from "../stores/editorStore";
-import { useFileIO } from "../hooks/useFileIO";
+import { saveFile, listFiles } from "../utils/fileIO";
 
 export default function TitleBar() {
   const { fileName, isDirty, theme, toggleTheme, sidebarOpen, toggleSidebar } =
     useEditorStore();
-  const { saveFile, listFiles } = useFileIO();
 
   async function handleOpenFolder() {
     try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
       const dir = await open({ directory: true, title: "选择工作目录" });
       if (dir && typeof dir === "string") {
         const store = useEditorStore.getState();

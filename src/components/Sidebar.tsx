@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useEditorStore } from "../stores/editorStore";
-import { useFileIO } from "../hooks/useFileIO";
+import { readFile, listFiles, deleteFile as deleteFileUtil } from "../utils/fileIO";
 
 export default function Sidebar() {
   const { fileList, workingDir, fileName, sidebarOpen, toggleSidebar, openFile } =
     useEditorStore();
-  const { readFile, listFiles, deleteFile } = useFileIO();
   const [newFileName, setNewFileName] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -37,7 +37,6 @@ export default function Sidebar() {
     const finalName = name.endsWith(".md") ? name : name + ".md";
     const path = `${workingDir}/${finalName}`;
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
       await invoke("write_file", { path, content: "" });
       setNewFileName("");
       setCreating(false);
@@ -54,7 +53,7 @@ export default function Sidebar() {
     if (!confirm(`确定删除 "${name}"？`)) return;
     const path = `${workingDir}/${name}`;
     try {
-      await deleteFile(path);
+      await deleteFileUtil(path);
       await listFiles(workingDir);
     } catch (e) {
       alert(`删除失败: ${e}`);
