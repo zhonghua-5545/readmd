@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "pathMatcher": "\\.tsx?$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npx tsc --noEmit 2>&1 | head -30"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "pathMatcher": "(tauri\\.conf\\.json|capabilities/default\\.json|Cargo\\.toml)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '⚠️ 正在编辑 Tauri 配置/权限文件——请确认此变更不会引入安全风险'"
+          }
+        ]
+      }
+    ]
+  }
+}

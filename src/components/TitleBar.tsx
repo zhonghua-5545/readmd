@@ -1,18 +1,62 @@
+import { useState, useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEditorStore } from "../stores/editorStore";
-import { saveFile, listFiles } from "../utils/fileIO";
+import { saveFile, listFiles, openFileInDir } from "../utils/fileIO";
+
+const winLabel = getCurrentWindow().label;
 
 export default function TitleBar() {
-  const { fileName, isDirty, theme, toggleTheme, sidebarOpen, toggleSidebar } =
-    useEditorStore();
+  const fileName = useEditorStore((s) => s.fileName);
+  const isDirty = useEditorStore((s) => s.isDirty);
+  const theme = useEditorStore((s) => s.theme);
+  const toggleTheme = useEditorStore((s) => s.toggleTheme);
+  const sidebarOpen = useEditorStore((s) => s.sidebarOpen);
+  const toggleSidebar = useEditorStore((s) => s.toggleSidebar);
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const w = getCurrentWindow();
+        const m = await invoke<boolean>("plugin:window|is_maximized", { label: winLabel });
+        if (!cancelled) setMaximized(m);
+        unlisten = await w.onResized(async () => {
+          if (!cancelled) {
+            setMaximized(await invoke<boolean>("plugin:window|is_maximized", { label: winLabel }));
+          }
+        });
+      } catch (e) {
+        if (!cancelled) console.error("初始化窗口状态监听失败:", e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
+  // 监听来自 Editor 的 Ctrl+O 快捷键
+  useEffect(() => {
+    const handler = () => handleOpenFolder();
+    window.addEventListener("readmd:open-folder", handler);
+    return () => window.removeEventListener("readmd:open-folder", handler);
+  }, []);
 
   async function handleOpenFolder() {
     try {
       const dir = await open({ directory: true, title: "选择工作目录" });
       if (dir && typeof dir === "string") {
-        const store = useEditorStore.getState();
-        store.setWorkingDir(dir);
-        await listFiles(dir);
+        useEditorStore.getState().setWorkingDir(dir);
+        const files = await listFiles(dir);
+        if (files.length > 0) {
+          await openFileInDir(dir, files[0]).catch((e) =>
+            console.error("自动打开首文件失败:", e)
+          );
+        }
       }
     } catch (e) {
       console.error("打开文件夹失败:", e);
@@ -20,11 +64,23 @@ export default function TitleBar() {
   }
 
   async function handleSave() {
-    try {
-      await saveFile();
-    } catch (e) {
-      console.error("保存失败:", e);
-    }
+    await saveFile().catch((e) => alert("保存失败: " + e));
+  }
+
+  async function handleMinimize() {
+    await invoke("plugin:window|minimize", { label: winLabel })
+      .catch((e) => alert("最小化失败: " + e));
+  }
+
+  async function handleToggleMaximize() {
+    await invoke("plugin:window|toggle_maximize", { label: winLabel })
+      .catch((e) => alert("最大化失败: " + e));
+  }
+
+  async function handleClose() {
+    await saveFile().catch((e) => alert("保存失败: " + e));
+    await invoke("plugin:window|close", { label: winLabel })
+      .catch((e) => alert("关闭失败: " + e));
   }
 
   return (
@@ -71,6 +127,32 @@ export default function TitleBar() {
           title="切换主题"
         >
           {theme === "light" ? "🌙" : "☀️"}
+        </button>
+        {/* 窗口控制 */}
+        <span className="w-px h-4 bg-gray-300 dark:bg-gray-600 mx-1" />
+        <button
+          onClick={handleMinimize}
+          className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-sm
+                     px-2 py-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+          title="最小化"
+        >
+          ─
+        </button>
+        <button
+          onClick={handleToggleMaximize}
+          className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-sm
+                     px-2 py-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+          title={maximized ? "还原" : "最大化"}
+        >
+          {maximized ? "❐" : "□"}
+        </button>
+        <button
+          onClick={handleClose}
+          className="text-red-400 dark:text-red-300 hover:text-white hover:bg-red-500 text-sm
+                     px-2.5 py-1 rounded transition-colors"
+          title="退出程序"
+        >
+          ✕
         </button>
       </div>
     </div>

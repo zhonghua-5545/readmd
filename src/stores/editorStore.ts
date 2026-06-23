@@ -12,6 +12,7 @@ export interface EditorState {
 
   // 文件树
   fileList: string[];
+  fileOrder: string[];
 
   // UI 状态
   theme: "light" | "dark";
@@ -25,6 +26,7 @@ export interface EditorState {
   markClean: () => void;
   setWorkingDir: (dir: string) => void;
   setFileList: (files: string[]) => void;
+  setFileOrder: (order: string[]) => void;
   toggleTheme: () => void;
   toggleSidebar: () => void;
   toggleSourceMode: () => void;
@@ -39,6 +41,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   isDirty: false,
   workingDir: null,
   fileList: [],
+  fileOrder: [],
   theme: (localStorage.getItem("readmd-theme") as "light" | "dark") || "light",
   sidebarOpen: true,
   sourceMode: false,
@@ -48,7 +51,17 @@ export const useEditorStore = create<EditorState>((set) => ({
   setContent: (content) => set({ content, isDirty: true }),
   markClean: () => set({ isDirty: false }),
   setWorkingDir: (workingDir) => set({ workingDir }),
-  setFileList: (fileList) => set({ fileList }),
+  setFileList: (fileList) =>
+    set((state) => {
+      // 从排序中修剪已删除的文件，追加新文件到末尾
+      const pruned = state.fileOrder.filter((f) => fileList.includes(f));
+      const newcomers = fileList
+        .filter((f) => !pruned.includes(f))
+        .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+      return { fileList, fileOrder: [...pruned, ...newcomers] };
+    }),
+
+  setFileOrder: (fileOrder) => set({ fileOrder }),
 
   toggleTheme: () =>
     set((s) => {

@@ -68,10 +68,27 @@
 ::-webkit-scrollbar-track { @apply bg-transparent; }
 ::-webkit-scrollbar-thumb { @apply bg-gray-300 dark:bg-gray-600 rounded; }
 
+/* 文件拖拽排序 */
+.sortable-handle { touch-action: none; }
+.drag-overlay {
+  @apply bg-white dark:bg-gray-700 shadow-lg rounded border border-blue-300 dark:border-blue-600;
+  @apply px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200;
+}
+
 @media print {
+  /* 隐藏 UI 元素 */
   .w-56, .h-10, .drag-region, .no-drag, button, .fixed { display: none !important; }
   body { @apply bg-white text-black; }
   .milkdown { @apply bg-white text-black; }
   .milkdown .editor { max-width: 100% !important; padding: 0 !important; }
   .flex-1.overflow-auto { overflow: visible !important; }
+
+  /* 覆写深色模式变体，确保白底黑字打印 */
+  .milkdown pre,
+  .milkdown code { background-color: #f3f4f6 !important; color: #1f2937 !important; }
+  .milkdown pre code { background-color: transparent !important; }
+  .milkdown th { background-color: #f9fafb !important; }
+  .milkdown th, .milkdown td { border-color: #d1d5db !important; color: #1f2937 !important; }
+  .milkdown blockquote { color: #4b5563 !important; }
+  .milkdown table { border-color: #d1d5db !important; }
 }
